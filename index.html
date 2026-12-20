@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NIOS SKB Lead CRM</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: { 950: '#070C17', 900: '#0F172A', 800: '#1E293B', 700: '#334155' },
+                        gold: { 400: '#FBBF24', 500: '#F59E0B', 600: '#D97706', 700: '#B45309' },
+                        emerald: { 500: '#10B981', 600: '#059669' },
+                        sapphire: { 500: '#3B82F6', 600: '#2563EB', 700: '#1D4ED8' }
+                    },
+                    fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <!-- SheetJS for Excel (.xlsx / .xls) parsing -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <!-- Tesseract.js v5 for client-side OCR photo scanning -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: #E2E8F0;
+            color: #0F172A;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .hidden { display: none !important; }
+        .app-shell {
+            max-width: 448px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background-color: #F8FAFC;
+            position: relative;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
+        }
+        input[type="date"], input[type="time"] { min-height: 36px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .animate-spin-svg { animation: spin 0.9s linear infinite; }
+        .lead-card {
+            content-visibility: auto;
+            contain-intrinsic-size: 260px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ========================================================== -->
+    <!-- AUTH SCREEN: LOGIN / SIGN UP (PRIVATE PER-ACCOUNT DATA)    -->
+    <!-- ========================================================== -->
+    <div id="authScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800">
+        <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-navy-900 px-6 pt-7 pb-6 text-center">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-gold-400 to-gold-600 text-navy-950 flex items-center justify-center shadow-lg mb-3">
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                </div>
+                <h1 class="text-xl font-extrabold text-white tracking-tight">NIOS SKB <span class="text-gold-400">CRM</span></h1>
+                <p class="text-xs text-slate-400 mt-1">Private Student Call & Follow-up Workspace</p>
+            </div>
+
+            <div class="px-6 pt-5">
+                <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                    <button type="button" id="authTabLogin" onclick="switchAuthTab('login')" class="py-2 text-xs font-bold rounded-lg bg-navy-900 text-white shadow-sm transition">Sign In</button>
+                    <button type="button" id="authTabSignup" onclick="switchAuthTab('signup')" class="py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-navy-900 transition">Create Account</button>
+                </div>
+            </div>
+
+            <div id="authError" class="hidden mx-6 mt-3 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span id="authErrorText">Error</span>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)" class="px-6 py-5 space-y-3.5">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Username</label>
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <input type="text" id="loginUsername" required autocomplete="username" placeholder="Enter your username" class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Password</label>
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Enter your password" class="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                        <button type="button" onclick="togglePassVisibility('loginPassword', this)" class="text-slate-400 hover:text-navy-900 absolute right-3 top-1/2 -translate-y-1/2 p-1" aria-label="Toggle password">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-3 bg-navy-900 hover:bg-navy-800 text-gold-400 text-sm font-extrabold rounded-xl shadow-md transition active:scale-[0.99]">
+                    Sign In
+                </button>
+                <p class="text-[10px] text-center text-slate-400 leading-relaxed pt-1">
+                    Data stays 100% private in this browser. Each account maintains its own isolated leads and call history.
+                </p>
+            </form>
+
+            <form id="signupForm" onsubmit="handleSignup(event)" class="hidden px-6 py-5 space-y-3.5">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Full Name</label>
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M7 15h4"/><path d="M7 11h10"/></svg>
+                        <input type="text" id="signupName" required placeholder="e.g., Rahul Sharma" class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Username</label>
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <input type="text" id="signupUsername" required autocomplete="username" placeholder="Choose a unique username" class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Password</label>
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <input type="password" id="signupPassword" required minlength="4" autocomplete="new-password" placeholder="Min. 4 characters" class="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                        <button type="button" onclick="togglePassVisibility('signupPassword', this)" class="text-slate-400 hover:text-navy-900 absolute right-3 top-1/2 -translate-y-1/2 p-1" aria-label="Toggle password">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-3 bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-600 hover:to-gold-700 text-navy-950 text-sm font-extrabold rounded-xl shadow-md transition active:scale-[0.99]">
+                    Create Private Account
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MAIN APP SHELL                                             -->
+    <!-- ========================================================== -->
+    <div id="appShell" class="hidden app-shell flex flex-col pb-24">
+
+        <!-- Sticky Top Header -->
+        <header class="sticky top-0 z-30 bg-navy-900 text-white px-4 py-3 flex items-center justify-between shadow-md">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 text-navy-950 flex items-center justify-center shrink-0 shadow-sm">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm font-extrabold tracking-tight leading-tight">NIOS SKB <span class="text-gold-400">CRM</span></h1>
+                    <p id="headerGreeting" class="text-[11px] text-slate-300 truncate">Hi, User</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="focusSearch()" class="w-9 h-9 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 flex items-center justify-center text-slate-200 transition" title="Search Leads">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </button>
+                <button type="button" onclick="openProfileModal()" class="w-9 h-9 rounded-xl bg-navy-800 hover:bg-navy-700 border border-gold-500/40 flex items-center justify-center text-gold-400 transition" title="Account & Backup">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dynamic Status Banner -->
+        <div id="statusBanner" class="hidden mx-3.5 mt-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 shadow-sm">
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="statusBannerIcon" class="shrink-0 flex items-center"></span>
+                <span id="statusBannerText" class="truncate">Ready</span>
+            </div>
+            <button type="button" onclick="hideBanner()" class="opacity-70 hover:opacity-100 p-0.5" aria-label="Dismiss">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Hidden File Inputs -->
+        <input type="file" id="sheetFileInput" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" onchange="handleSheetUpload(event)">
+        <input type="file" id="ocrCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleOcrFile(event)">
+        <input type="file" id="ocrGalleryInput" accept="image/*" class="hidden" onchange="handleOcrFile(event)">
+        <input type="file" id="restoreJsonInput" accept=".json,application/json" class="hidden" onchange="handleRestoreJson(event)">
+
+        <!-- ========================================================== -->
+        <!-- PAGE 1: LEADS (HOME)                                       -->
+        <!-- ========================================================== -->
+        <main id="page-home" class="px-3.5 pt-3.5 space-y-3.5 flex-1">
+
+            <!-- Unified Deep Navy Summary & Today's Progress Card -->
+            <div class="bg-navy-900 text-white rounded-2xl p-3.5 shadow-md border border-slate-800 space-y-3">
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-white/5 border border-slate-700/60 rounded-xl p-2 text-center">
+                        <p class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Total</p>
+                        <p id="kpiTotal" class="text-lg font-extrabold text-white mt-0.5">0</p>
+                    </div>
+                    <div class="bg-white/5 border border-slate-700/60 rounded-xl p-2 text-center">
+                        <p class="text-[9px] font-bold uppercase tracking-wider text-sky-400">Interested</p>
+                        <p id="kpiInterested" class="text-lg font-extrabold text-sky-400 mt-0.5">0</p>
+                    </div>
+                    <div class="bg-white/5 border border-slate-700/60 rounded-xl p-2 text-center">
+                        <p class="text-[9px] font-bold uppercase tracking-wider text-amber-400">Follow-up</p>
+                        <p id="kpiFollowup" class="text-lg font-extrabold text-amber-400 mt-0.5">0</p>
+                    </div>
+                    <div class="bg-white/5 border border-slate-700/60 rounded-xl p-2 text-center">
+                        <p class="text-[9px] font-bold uppercase tracking-wider text-emerald-400">Joined</p>
+                        <p id="kpiJoined" class="text-lg font-extrabold text-emerald-400 mt-0.5">0</p>
+                    </div>
+                    <div class="bg-white/5 border border-slate-700/60 rounded-xl p-2 text-center">
+                        <p class="text-[9px] font-bold uppercase tracking-wider text-purple-300">Not Picked</p>
+                        <p id="kpiNotPicked" class="text-lg font-extrabold text-purple-300 mt-0.5">0</p>
+                    </div>
+                    <div class="bg-white/5 border border-slate-700/60 rounded-xl p-2 text-center">
+                        <p class="text-[9px] font-bold uppercase tracking-wider text-rose-400">Wrong No.</p>
+                        <p id="kpiWrongNo" class="text-lg font-extrabold text-rose-400 mt-0.5">0</p>
+                    </div>
+                </div>
+                <div id="todayProgressHome" class="pt-3 border-t border-slate-700/60 space-y-2.5"></div>
+            </div>
+
+            <!-- Sleek 2x2 Action Grid -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="document.getElementById('sheetFileInput').click()" class="bg-white hover:bg-slate-50 border border-slate-200/90 rounded-2xl p-3 shadow-sm flex items-center gap-2.5 text-left transition active:scale-[0.98]">
+                    <span class="w-9 h-9 rounded-xl bg-navy-900 text-gold-400 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-xs font-extrabold text-navy-900 truncate">Upload Sheet</span>
+                        <span class="block text-[10px] text-slate-400 font-medium">CSV / Excel</span>
+                    </span>
+                </button>
+
+                <button type="button" onclick="openOcrChooser()" class="bg-white hover:bg-slate-50 border border-slate-200/90 rounded-2xl p-3 shadow-sm flex items-center gap-2.5 text-left transition active:scale-[0.98]">
+                    <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-xs font-extrabold text-navy-900 truncate">Scan Photo</span>
+                        <span class="block text-[10px] text-slate-400 font-medium">Camera / Gallery</span>
+                    </span>
+                </button>
+
+                <button type="button" onclick="openAddEditModal(null)" class="bg-white hover:bg-slate-50 border border-slate-200/90 rounded-2xl p-3 shadow-sm flex items-center gap-2.5 text-left transition active:scale-[0.98]">
+                    <span class="w-9 h-9 rounded-xl bg-amber-50 text-gold-600 border border-amber-200/70 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-xs font-extrabold text-navy-900 truncate">Add Student</span>
+                        <span class="block text-[10px] text-slate-400 font-medium">Manual Entry</span>
+                    </span>
+                </button>
+
+                <button type="button" onclick="openDeleteModal()" class="bg-white hover:bg-rose-50/50 border border-slate-200/90 rounded-2xl p-3 shadow-sm flex items-center gap-2.5 text-left transition active:scale-[0.98]">
+                    <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-xs font-extrabold text-rose-700 truncate">Delete Data</span>
+                        <span class="block text-[10px] text-slate-400 font-medium">Sheet / All</span>
+                    </span>
+                </button>
+            </div>
+
+            <!-- Sample CSV + Active Sheet Count -->
+            <div class="flex items-center justify-between px-0.5 text-[11px]">
+                <button type="button" onclick="downloadSampleCSV()" class="text-sapphire-600 hover:text-sapphire-700 font-bold flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+                    <span>Download Sample CSV</span>
+                </button>
+                <span id="sheetCountLabel" class="text-slate-500 font-medium">0 sheet(s) uploaded</span>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="relative">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" id="searchInput" oninput="debouncedSearch()" placeholder="Search name, father, phone, enrollment..." class="w-full pl-9 pr-9 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-navy-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-gold-500">
+                <button type="button" onclick="clearSearch()" class="text-slate-400 hover:text-slate-600 absolute right-3 top-1/2 -translate-y-1/2 p-1" title="Clear search">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Show All Data Toggle -->
+            <div class="flex items-center justify-between gap-2 px-0.5">
+                <button type="button" id="toggleShowAllBtn" onclick="toggleShowAllData()" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-200 hover:border-gold-500 shadow-sm flex items-center gap-1.5 transition active:scale-95">
+                    <span id="toggleShowAllIcon" class="flex items-center"></span>
+                    <span id="toggleShowAllText">Show All Data</span>
+                </button>
+                <span id="hiddenBatchHint" class="text-[10px] text-slate-400 font-medium truncate"></span>
+            </div>
+
+            <!-- Filter Pills -->
+            <div id="filterTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+            <!-- Leads Container -->
+            <div id="leadsContainer" class="space-y-3.5"></div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <p class="text-sm font-bold text-navy-900">No students found</p>
+                <p class="text-xs text-slate-500">Upload a CSV/Excel sheet, scan a photo, or add a student manually.</p>
+            </div>
+        </main>
+
+        <!-- ========================================================== -->
+        <!-- PAGE 2: CALL QUEUE                                         -->
+        <!-- ========================================================== -->
+        <main id="page-queue" class="hidden px-3.5 pt-3.5 space-y-3.5 flex-1">
+            <div class="bg-navy-900 text-white rounded-2xl p-3.5 flex items-center justify-between shadow-md">
+                <div>
+                    <p id="queueHeaderTitle" class="text-xs font-extrabold text-gold-400 tracking-wide">Call Queue • 0 of 0</p>
+                    <p class="text-[11px] text-slate-300 mt-0.5">Priority: Overdue → Upcoming → New</p>
+                </div>
+                <span id="queueCounter" class="px-3 py-1 bg-white/10 border border-white/15 rounded-full text-xs font-extrabold text-gold-400">0 of 0</span>
+            </div>
+
+            <div id="queueSuggestionBanner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-sm">
+                <span class="w-8 h-8 rounded-xl bg-amber-100 text-gold-700 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p id="queueSuggestionTitle" class="text-[11px] font-extrabold text-amber-900 leading-tight"></p>
+                    <p id="queueSuggestionSub" class="text-[10px] text-amber-800/80 truncate mt-0.5"></p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-3">
+                <div id="queueCardBody" class="space-y-3"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="moveQueue(-1)" class="py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-navy-900 shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    Previous
+                </button>
+                <button type="button" onclick="moveQueue(1)" class="py-2.5 bg-navy-900 hover:bg-navy-800 text-gold-400 rounded-xl text-xs font-extrabold shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition">
+                    Skip / Next
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+            </div>
+        </main>
+
+        <!-- ========================================================== -->
+        <!-- PAGE 3: REPORTS & ANALYTICS                                -->
+        <!-- ========================================================== -->
+        <main id="page-reports" class="hidden px-3.5 pt-3.5 space-y-3.5 flex-1">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-extrabold text-navy-900">Reports</h2>
+                    <p id="reportRangeSubtitle" class="text-[11px] text-slate-500">Showing activity for Today</p>
+                </div>
+                <button type="button" onclick="exportReportCSV()" class="px-3 py-2 bg-navy-900 hover:bg-navy-800 text-gold-400 rounded-xl text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Export CSV
+                </button>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1 bg-slate-200/80 p-1 rounded-2xl border border-slate-300/60">
+                <button type="button" id="tf-today" onclick="setReportTimeframe('today')" class="py-2 rounded-xl text-[11px] font-extrabold transition bg-navy-900 text-gold-400 shadow-sm">Today</button>
+                <button type="button" id="tf-week" onclick="setReportTimeframe('week')" class="py-2 rounded-xl text-[11px] font-bold transition text-slate-600 hover:text-navy-900">This Week</button>
+                <button type="button" id="tf-month" onclick="setReportTimeframe('month')" class="py-2 rounded-xl text-[11px] font-bold transition text-slate-600 hover:text-navy-900">This Month</button>
+                <button type="button" id="tf-all" onclick="setReportTimeframe('all')" class="py-2 rounded-xl text-[11px] font-bold transition text-slate-600 hover:text-navy-900">All Time</button>
+            </div>
+
+            <div id="todayProgressReports" class="bg-navy-900 text-white rounded-2xl p-3.5 shadow-md border border-slate-800 space-y-2.5"></div>
+            <div id="reportsFunnel" class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm space-y-3"></div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-extrabold text-navy-900 uppercase tracking-wider">Call Activity Log</h3>
+                    <span id="callLogCountBadge" class="text-[10px] font-bold text-slate-400">0 calls</span>
+                </div>
+                <div id="callLogList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+            </div>
+        </main>
+
+        <!-- Fixed Bottom 3-Tab Navigation -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[448px] bg-navy-900 border-t border-slate-800 px-3 py-2 grid grid-cols-3 gap-2 z-30 shadow-[0_-8px_24px_rgba(15,23,42,0.18)]">
+            <button type="button" id="nav-home" onclick="switchTab('home')" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-navy-800 text-gold-400 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span class="text-[10px] font-bold mt-1">Leads</span>
+            </button>
+            <button type="button" id="nav-queue" onclick="switchTab('queue')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                <span class="text-[10px] font-bold mt-1">Call Queue</span>
+            </button>
+            <button type="button" id="nav-reports" onclick="switchTab('reports')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                <span class="text-[10px] font-bold mt-1">Reports</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MODALS                                                     -->
+    <!-- ========================================================== -->
+
+    <!-- 1. Add / Edit Student Modal -->
+    <div id="leadModal" class="hidden fixed inset-0 bg-navy-950/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeLeadModal()">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-navy-900 text-white px-4 py-3 flex items-center justify-between">
+                <h3 id="leadModalTitle" class="text-sm font-extrabold">Add Student</h3>
+                <button type="button" onclick="closeLeadModal()" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <form onsubmit="saveLeadForm(event)" class="p-4 space-y-2.5 overflow-y-auto">
+                <input type="hidden" id="editLeadId">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Student Name *</label>
+                    <input type="text" id="formName" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-gold-500">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Phone (10 digits)</label>
+                        <input type="tel" id="formPhone" placeholder="e.g. 9876543210" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Enrollment No.</label>
+                        <input type="text" id="formEnrollment" placeholder="e.g. 210826..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Father's Name</label>
+                        <input type="text" id="formFather" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">DOB</label>
+                        <input type="text" id="formDob" placeholder="DD-MM-YYYY" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tag</label>
+                        <select id="formTag" class="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-gold-500">
+                            <option value="N/A">N/A</option>
+                            <option value="10th Pass">10th Pass</option>
+                            <option value="12th Pass">12th Pass</option>
+                            <option value="Fail / Re-exam">Fail / Re-exam</option>
+                            <option value="Correction">Correction</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Status</label>
+                        <select id="formStatus" class="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-gold-500">
+                            <option value="New">New</option>
+                            <option value="Interested">Interested</option>
+                            <option value="Follow-up">Follow-up</option>
+                            <option value="Joined">Joined</option>
+                            <option value="Not Picked">Not Picked</option>
+                            <option value="Wrong No.">Wrong No.</option>
+                            <option value="Not Interested">Not Interested</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Follow-up Date</label>
+                        <input type="date" id="formDate" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Follow-up Time</label>
+                        <input type="time" id="formTime" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-gold-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Notes</label>
+                    <textarea id="formNotes" rows="2" placeholder="Optional note..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-gold-500 resize-none"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="closeLeadModal()" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-bold rounded-xl">Cancel</button>
+                    <button type="submit" class="py-2.5 bg-navy-900 hover:bg-navy-800 text-gold-400 text-xs font-extrabold rounded-xl shadow-sm">Save Student</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Call Outcome Modal -->
+    <div id="callLogModal" class="hidden fixed inset-0 bg-navy-950/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeCallLogModal()">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-extrabold text-navy-900">Call Outcome</h3>
+                    <p id="callLogTargetName" class="text-[11px] text-slate-500 font-medium mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeCallLogModal()" class="text-slate-400 hover:text-slate-700 p-1">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Follow-up Date</label>
+                    <input type="date" id="callOutcomeDate" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-gold-500">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Time (Optional)</label>
+                    <input type="time" id="callOutcomeTime" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-gold-500">
+                </div>
+            </div>
+            <textarea id="callOutcomeNote" rows="2" placeholder="Optional note..." class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-gold-500 resize-none"></textarea>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="recordCallOutcome('Interested')" class="py-2 bg-blue-50 hover:bg-blue-100 text-sapphire-700 border border-blue-200 rounded-xl text-xs font-bold">Interested</button>
+                <button type="button" onclick="recordCallOutcome('Follow-up')" class="py-2 bg-amber-50 hover:bg-amber-100 text-gold-700 border border-amber-200 rounded-xl text-xs font-bold">Follow-up</button>
+                <button type="button" onclick="recordCallOutcome('Joined')" class="py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold">Joined</button>
+                <button type="button" onclick="recordCallOutcome('Not Picked')" class="py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold">Not Picked</button>
+                <button type="button" onclick="recordCallOutcome('Wrong No.')" class="py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold">Wrong No.</button>
+                <button type="button" onclick="recordCallOutcome('Not Interested')" class="py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-bold">Not Interested</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. WhatsApp Template Picker Modal -->
+    <div id="waModal" class="hidden fixed inset-0 bg-navy-950/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeWaModal()">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-emerald-600 text-white px-4 py-3 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                    <h3 class="text-sm font-extrabold">WhatsApp Message</h3>
+                </div>
+                <button type="button" onclick="closeWaModal()" class="text-emerald-100 hover:text-white p-1" aria-label="Close">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-3.5 space-y-2.5 overflow-y-auto flex-1">
+                <p id="waTargetName" class="text-[11px] font-bold text-slate-500 px-0.5"></p>
+
+                <!-- Template Selector List -->
+                <div id="waTemplateList" class="space-y-1.5">
+                    <button type="button" data-tpl="10th" onclick="selectWaTemplate('10th')" class="wa-tpl-btn w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+                        <span class="block text-xs font-extrabold text-navy-900">10th Pass → Direct 12th</span>
+                        <span class="block text-[10px] text-slate-500 truncate mt-0.5">Hint: 4+1 plan, books, TMA &amp; practical support ke liye reply karein</span>
+                    </button>
+                    <button type="button" data-tpl="12th" onclick="selectWaTemplate('12th')" class="wa-tpl-btn w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+                        <span class="block text-xs font-extrabold text-navy-900">12th Pass Guidance</span>
+                        <span class="block text-[10px] text-slate-500 truncate mt-0.5">Hint: Higher studies, document ya guidance support ke liye batayein</span>
+                    </button>
+                    <button type="button" data-tpl="reexam" onclick="selectWaTemplate('reexam')" class="wa-tpl-btn w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+                        <span class="block text-xs font-extrabold text-navy-900">Re-Exam / Fail Support</span>
+                        <span class="block text-[10px] text-slate-500 truncate mt-0.5">Hint: On-Demand Exam aur credit transfer support uplabdh hai</span>
+                    </button>
+                    <button type="button" data-tpl="correction" onclick="selectWaTemplate('correction')" class="wa-tpl-btn w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+                        <span class="block text-xs font-extrabold text-navy-900">Marksheet Correction</span>
+                        <span class="block text-[10px] text-slate-500 truncate mt-0.5">Hint: Name, DOB ya Father's name correction ke liye sampark karein</span>
+                    </button>
+                    <button type="button" data-tpl="notpicked" onclick="selectWaTemplate('notpicked')" class="wa-tpl-btn w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+                        <span class="block text-xs font-extrabold text-navy-900">Call Not Picked</span>
+                        <span class="block text-[10px] text-slate-500 truncate mt-0.5">Hint: Call kiya tha, free hone par call back ya reply karein</span>
+                    </button>
+                    <button type="button" data-tpl="custom" onclick="selectWaTemplate('custom')" class="wa-tpl-btn w-full text-left p-2.5 rounded-xl border border-dashed border-slate-300 hover:border-navy-900 hover:bg-slate-50 transition">
+                        <span class="flex items-center gap-1.5 text-xs font-extrabold text-navy-900">
+                            <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                            Custom Message (Blank)
+                        </span>
+                        <span class="block text-[10px] text-slate-500 truncate mt-0.5">Hint: Type any custom message from scratch</span>
+                    </button>
+                </div>
+
+                <!-- Editable Message Preview -->
+                <div class="pt-1 space-y-1">
+                    <label for="waMessageInput" class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        <span>Message Preview (Editable)</span>
+                        <button type="button" onclick="selectWaTemplate('custom')" class="text-rose-600 hover:text-rose-700 normal-case font-semibold">Clear</button>
+                    </label>
+                    <textarea id="waMessageInput" rows="3" placeholder="Select a template above or type your custom message..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-navy-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"></textarea>
+                </div>
+            </div>
+
+            <!-- Two Send Buttons: WhatsApp vs WhatsApp Business -->
+            <div class="p-3.5 border-t border-slate-100 bg-slate-50/70 grid grid-cols-2 gap-2 shrink-0">
+                <button type="button" onclick="sendWaMessage('standard')" class="py-2.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                    <span>WhatsApp</span>
+                </button>
+                <button type="button" onclick="sendWaMessage('business')" class="py-2.5 px-2.5 bg-navy-900 hover:bg-navy-800 text-gold-400 text-[11px] font-extrabold rounded-xl shadow-sm flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                    <span>WA Business</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Smart Multi-Sheet Delete Modal -->
+    <div id="deleteModal" class="hidden fixed inset-0 bg-navy-950/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeDeleteModal()">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-navy-900">Delete Data</h3>
+                <button type="button" onclick="closeDeleteModal()" class="text-slate-400 hover:text-slate-700 p-1">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div id="deleteModalContent" class="space-y-2 max-h-60 overflow-y-auto"></div>
+            <div class="pt-1 border-t border-slate-100 space-y-2">
+                <button type="button" onclick="deleteAllData()" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl shadow-sm flex items-center justify-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    Delete All Data
+                </button>
+                <button type="button" onclick="closeDeleteModal()" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-bold rounded-xl">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. OCR Camera + Gallery Chooser Modal -->
+    <div id="ocrChooserModal" class="hidden fixed inset-0 bg-navy-950/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeOcrChooser()">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-navy-900">Scan Student Sheet (OCR)</h3>
+                <button type="button" onclick="closeOcrChooser()" class="text-slate-400 hover:text-slate-700 p-1">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <p class="text-[11px] text-slate-500">Images are contrast-enhanced with automatic digit cleanup before review. You can edit every row prior to importing.</p>
+            <div class="grid grid-cols-1 gap-2.5">
+                <button type="button" onclick="closeOcrChooser(); document.getElementById('ocrCameraInput').click()" class="p-3.5 rounded-2xl border border-slate-200 hover:border-gold-500 bg-slate-50 flex items-center gap-3 text-left transition">
+                    <span class="w-10 h-10 rounded-xl bg-navy-900 text-gold-400 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                    </span>
+                    <span>
+                        <span class="block text-xs font-extrabold text-navy-900">Take Photo (Camera)</span>
+                        <span class="block text-[10px] text-slate-500">Capture a printed list or screen directly</span>
+                    </span>
+                </button>
+                <button type="button" onclick="closeOcrChooser(); document.getElementById('ocrGalleryInput').click()" class="p-3.5 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-indigo-50/40 flex items-center gap-3 text-left transition">
+                    <span class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    </span>
+                    <span>
+                        <span class="block text-xs font-extrabold text-navy-900">Choose from Gallery / Files</span>
+                        <span class="block text-[10px] text-slate-500">Select an existing screenshot or photo</span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. OCR Review Modal -->
+    <div id="ocrReviewModal" class="hidden fixed inset-0 bg-navy-950/75 backdrop-blur-[2px] z-50 flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-navy-900 text-white px-4 py-3 flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                    <h3 class="text-sm font-extrabold truncate">Review Scanned Leads</h3>
+                    <span id="ocrEngineBadge" class="hidden px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider shrink-0"></span>
+                </div>
+                <button type="button" onclick="closeOcrReview()" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div id="ocrProgressWrap" class="px-5 py-6 text-center space-y-3">
+                <svg class="w-7 h-7 mx-auto text-gold-500 animate-spin-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                <p id="ocrProgressText" class="text-xs font-semibold text-slate-700">Enhancing image...</p>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="ocrProgressBar" class="h-full bg-gold-500 rounded-full transition-all duration-150" style="width: 5%"></div>
+                </div>
+            </div>
+            <div id="ocrContentWrap" class="hidden flex-1 overflow-y-auto p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span id="ocrRowCountBadge" class="text-[11px] font-bold text-slate-600">0 row(s) found</span>
+                    <button type="button" onclick="addEmptyOcrRow()" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-gold-700 border border-amber-200 rounded-lg text-[10px] font-extrabold flex items-center gap-1">
+                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Add Row
+                    </button>
+                </div>
+                <div id="ocrRowsWrap" class="space-y-2.5"></div>
+                <details class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px]">
+                    <summary class="font-bold text-slate-600 cursor-pointer select-none">Raw OCR Text (tap to verify digits)</summary>
+                    <pre id="ocrRawTextPreview" class="mt-2 whitespace-pre-wrap text-slate-600 font-mono max-h-36 overflow-y-auto"></pre>
+                </details>
+            </div>
+            <div id="ocrFooter" class="hidden p-3.5 border-t border-slate-200 grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeOcrReview()" class="py-2.5 bg-slate-100 text-navy-900 text-xs font-bold rounded-xl">Cancel</button>
+                <button type="button" onclick="saveOcrRows()" class="py-2.5 bg-navy-900 text-gold-400 text-xs font-extrabold rounded-xl">Import Verified Leads</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. Batch Completion Congratulations Modal -->
+    <div id="congratsModal" class="hidden fixed inset-0 bg-navy-950/75 backdrop-blur-[2px] z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeCongratsModal(true)">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-amber-200 p-5 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-gold-400 to-gold-600 text-navy-950 flex items-center justify-center shadow-lg">
+                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            </div>
+            <div class="space-y-1">
+                <h3 class="text-lg font-extrabold text-navy-900">Congratulations!</h3>
+                <p class="text-xs text-slate-600">Every student in this sheet has been updated.</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-left space-y-1.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 font-medium">Sheet</span>
+                    <span id="congratsSheetName" class="font-extrabold text-navy-900 truncate max-w-[180px]"></span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 font-medium">Upload Date</span>
+                    <span id="congratsUploadDate" class="font-bold text-slate-700"></span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500 font-medium">Completed</span>
+                    <span id="congratsCount" class="font-extrabold text-emerald-600"></span>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="closeCongratsModal(false)" class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-bold rounded-xl transition">Show Sheet</button>
+                <button type="button" onclick="closeCongratsModal(true)" class="py-2.5 px-3 bg-navy-900 hover:bg-navy-800 text-gold-400 text-xs font-extrabold rounded-xl shadow-sm transition">Keep Hidden</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. Edit Daily Call Goal Modal -->
+    <div id="goalModal" class="hidden fixed inset-0 bg-navy-950/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeGoalModal()">
+        <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-3">
+            <h3 class="text-sm font-extrabold text-navy-900">Set Daily Call Target</h3>
+            <input type="number" id="goalInput" min="1" max="500" class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-navy-900 focus:outline-none focus:ring-2 focus:ring-gold-500">
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeGoalModal()" class="py-2 bg-slate-100 text-navy-900 text-xs font-bold rounded-xl">Cancel</button>
+                <button type="button" onclick="saveDailyGoal()" class="py-2 bg-navy-900 text-gold-400 text-xs font-extrabold rounded-xl">Save Goal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 9. User Profile, Backup & Share Modal -->
+    <div id="profileModal" class="hidden fixed inset-0 bg-navy-950/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeProfileModal()">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-navy-900 text-white px-4 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-9 h-9 rounded-xl bg-gold-500 text-navy-950 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <p id="profileName" class="text-sm font-extrabold truncate">User</p>
+                        <p id="profileUsername" class="text-[11px] text-slate-400 truncate">@username</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeProfileModal()" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-4 space-y-2">
+                <button type="button" onclick="closeProfileModal(); openGoalModal()" class="w-full py-2.5 px-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold rounded-xl flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-gold-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                        Daily Call Target
+                    </span>
+                    <span id="profileGoalBadge" class="text-[11px] font-extrabold text-gold-700">30/day</span>
+                </button>
+                <button type="button" onclick="downloadCleanAppHTML()" class="w-full py-2.5 px-3 bg-navy-900 hover:bg-navy-800 text-gold-400 text-xs font-extrabold rounded-xl flex items-center justify-between shadow-sm">
+                    <span class="flex items-center gap-2">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                        Share Clean App (HTML)
+                    </span>
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+                <button type="button" onclick="exportBackupJSON()" class="w-full py-2.5 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-navy-900 text-xs font-bold rounded-xl flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-sapphire-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Backup JSON
+                    </span>
+                    <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+                <button type="button" onclick="document.getElementById('restoreJsonInput').click()" class="w-full py-2.5 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-navy-900 text-xs font-bold rounded-xl flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        Restore JSON
+                    </span>
+                    <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+                <button type="button" onclick="exportReportCSV()" class="w-full py-2.5 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-navy-900 text-xs font-bold rounded-xl flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-gold-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        Export CSV
+                    </span>
+                    <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+                <div class="pt-2 border-t border-slate-100">
+                    <button type="button" onclick="logoutUser()" class="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-navy-900 text-white border border-slate-700 text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl z-50 transition-opacity duration-300 opacity-0 pointer-events-none whitespace-nowrap">
+        Saved
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- APPLICATION JAVASCRIPT                                     -->
+    <!-- ========================================================== -->
+    <script>
+        const USERS_KEY = 'nios_crm_users';
+        const SESSION_KEY = 'nios_crm_active_session';
+
+        const SVG_EYE = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+        const SVG_EYE_OFF = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+        const SVG_CHECK = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+        const SVG_ALERT = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+        const SVG_WARN = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+        const SVG_EYE_SM = '<svg class="w-3.5 h-3.5 text-gold-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+        const SVG_EYE_OFF_SM = '<svg class="w-3.5 h-3.5 text-gold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+
+        let currentUser = null;
+        let userData = createEmptyUserData();
+        let currentPage = 'home';
+        let currentFilter = 'All';
+        let reportTimeframe = 'today';
+        let showAllData = false;
+        let queueIndex = 0;
+        let visibleLeadsLimit = 25;
+        let searchDebounceTimer = null;
+        let saveDebounceTimer = null;
+        let activeWaLead = null;
+        let activeCallLeadId = null;
+        let activeCongratsBatchId = null;
+        let ocrParsedRows = [];
+
+        function createEmptyUserData() {
+            return { leads: [], batches: [], callLogs: [], dailyTarget: 30, lastTab: 'home', hideCompleted: true };
+        }
+
+        function getTodayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function getTodayFormattedDMY() {
+            const d = new Date();
+            return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+        }
+        function normalizeDateISO(str) {
+            if (!str) return '';
+            const s = String(str).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (dmy) return `${dmy[3]}-${String(dmy[2]).padStart(2, '0')}-${String(dmy[1]).padStart(2, '0')}`;
+            return '';
+        }
+        function getDueStatus(lead) {
+            const isClosed = ['Joined', 'Not Interested', 'Wrong No.', 'Wrong No'].includes(lead.status);
+            if (isClosed) return null;
+            const fDate = normalizeDateISO(lead.followupDate);
+            if (!fDate) return null;
+            const today = getTodayStr();
+            if (fDate < today) return { type: 'overdue', label: 'Overdue', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+            if (fDate === today) return { type: 'due', label: 'Due', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+            return null;
+        }
+        function getCurrentTimeHHMM() {
+            const d = new Date();
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+        function formatTime12h(timeStr) {
+            if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return '';
+            let [h, m] = timeStr.split(':').map(Number);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
+        }
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+        function cleanOcrDigits(str) {
+            return String(str || '')
+                .replace(/[Oo]/g, '0')
+                .replace(/[Il|]/g, '1')
+                .replace(/[Ss]/g, '5')
+                .replace(/[Bb]/g, '8')
+                .replace(/[^0-9]/g, '');
+        }
+        function cleanPhone(raw) {
+            const digits = String(raw || '').replace(/\D/g, '');
+            if (digits.length === 12 && digits.startsWith('210')) return '';
+            if (digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) return digits.slice(2);
+            if (digits.length === 11 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) return digits.slice(1);
+            if (digits.length === 10 && /^[6-9]/.test(digits)) return digits;
+            return '';
+        }
+        function copyText(text, label) {
+            if (!text || text === 'N/A') return;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); showToast(`${label || 'Copied'}: ${text}`); }
+            catch (e) { showToast('Copy failed'); }
+            document.body.removeChild(ta);
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('opacity-0'); el.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2200);
+        }
+        function showBanner(msg, type = 'success') {
+            const b = document.getElementById('statusBanner');
+            const icon = document.getElementById('statusBannerIcon');
+            document.getElementById('statusBannerText').textContent = msg;
+            b.className = 'mx-3.5 mt-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 shadow-sm ' +
+                (type === 'error' ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                 : type === 'warning' ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                 : 'bg-emerald-50 text-emerald-800 border border-emerald-200');
+            icon.innerHTML = type === 'error' ? SVG_ALERT : type === 'warning' ? SVG_WARN : SVG_CHECK;
+        }
+        function hideBanner() { document.getElementById('statusBanner').classList.add('hidden'); }
+
+        // ============================================================
+        // AUTH, SESSION, STORAGE & NAVIGATION
+        // ============================================================
+        function getUsers() {
+            try { return JSON.parse(localStorage.getItem(USERS_KEY) || '{}') || {}; }
+            catch (e) { return {}; }
+        }
+        function saveUsers(users) {
+            localStorage.setItem(USERS_KEY, JSON.stringify(users));
+        }
+        function getUserDataKey(usernameKey) {
+            return `nios_crm_data_${usernameKey}`;
+        }
+        function loadUserData(usernameKey) {
+            try {
+                const raw = localStorage.getItem(getUserDataKey(usernameKey));
+                if (!raw) return createEmptyUserData();
+                const parsed = JSON.parse(raw);
+                return Object.assign(createEmptyUserData(), parsed || {});
+            } catch (e) { return createEmptyUserData(); }
+        }
+        function saveUserData() {
+            if (!currentUser) return;
+            try { localStorage.setItem(getUserDataKey(currentUser.key), JSON.stringify(userData)); }
+            catch (e) {}
+        }
+        function debouncedSaveUserData() {
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(saveUserData, 300);
+        }
+        function showAuthError(msg) {
+            const el = document.getElementById('authError');
+            document.getElementById('authErrorText').textContent = msg;
+            el.classList.remove('hidden');
+        }
+        function clearAuthError() {
+            document.getElementById('authError').classList.add('hidden');
+        }
+        function switchAuthTab(tab) {
+            clearAuthError();
+            const isLogin = tab === 'login';
+            document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+            document.getElementById('signupForm').classList.toggle('hidden', isLogin);
+            document.getElementById('authTabLogin').className = isLogin
+                ? 'py-2 text-xs font-bold rounded-lg bg-navy-900 text-white shadow-sm transition'
+                : 'py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-navy-900 transition';
+            document.getElementById('authTabSignup').className = !isLogin
+                ? 'py-2 text-xs font-bold rounded-lg bg-navy-900 text-white shadow-sm transition'
+                : 'py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-navy-900 transition';
+        }
+        function togglePassVisibility(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.innerHTML = show ? SVG_EYE_OFF : SVG_EYE;
+        }
+        function handleSignup(e) {
+            e.preventDefault();
+            clearAuthError();
+            const name = document.getElementById('signupName').value.trim();
+            const rawUsername = document.getElementById('signupUsername').value.trim();
+            const password = document.getElementById('signupPassword').value.trim();
+            const key = rawUsername.toLowerCase();
+            if (!name || !key || password.length < 4) {
+                return showAuthError('Enter name, username, and password (min 4 chars).');
+            }
+            const users = getUsers();
+            if (users[key]) return showAuthError('Username already exists. Please Sign In.');
+            users[key] = { key, name, username: rawUsername, password };
+            saveUsers(users);
+            loginSuccess(users[key]);
+            showToast('Account created');
+        }
+        function handleLogin(e) {
+            e.preventDefault();
+            clearAuthError();
+            const rawUsername = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            const key = rawUsername.toLowerCase();
+            const users = getUsers();
+            const user = users[key];
+            if (!user || user.password !== password) {
+                return showAuthError('Invalid username or password.');
+            }
+            loginSuccess(user);
+        }
+        function loginSuccess(user) {
+            currentUser = user;
+            userData = loadUserData(user.key);
+            localStorage.setItem(SESSION_KEY, user.key);
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('appShell').classList.remove('hidden');
+            document.getElementById('headerGreeting').textContent = `Hi, ${user.name}`;
+            document.getElementById('profileName').textContent = user.name;
+            document.getElementById('profileUsername').textContent = `@${user.username}`;
+            document.getElementById('profileGoalBadge').textContent = `${userData.dailyTarget || 30}/day`;
+            switchTab(userData.lastTab || 'home');
+        }
+        function logoutUser() {
+            closeProfileModal();
+            localStorage.removeItem(SESSION_KEY);
+            currentUser = null;
+            userData = createEmptyUserData();
+            document.getElementById('appShell').classList.add('hidden');
+            document.getElementById('authScreen').classList.remove('hidden');
+            switchAuthTab('login');
+        }
+        function switchTab(tab) {
+            currentPage = tab;
+            if (currentUser) { userData.lastTab = tab; debouncedSaveUserData(); }
+            ['home', 'queue', 'reports'].forEach(t => {
+                document.getElementById(`page-${t}`).classList.toggle('hidden', t !== tab);
+                const nav = document.getElementById(`nav-${t}`);
+                nav.className = t === tab
+                    ? 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-navy-800 text-gold-400 transition'
+                    : 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-white transition';
+            });
+            renderAll();
+        }
+        function focusSearch() {
+            switchTab('home');
+            setTimeout(() => document.getElementById('searchInput').focus(), 100);
+        }
+        function debouncedSearch() {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => { visibleLeadsLimit = 25; renderAll(); }, 180);
+        }
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            visibleLeadsLimit = 25;
+            renderAll();
+        }
+        function loadMoreLeads() {
+            visibleLeadsLimit += 25;
+            renderAll();
+        }
+
+        // ============================================================
+        // CSV & EXCEL SHEET UPLOAD (STRICT ENROLLMENT VS PHONE)
+        // ============================================================
+        function downloadSampleCSV() {
+            const sample = [
+                "Student Name,Father's Name,Enrollment Number,Date of Birth,Number",
+                "RAHUL KUMAR,SURESH KUMAR,210826253001,15-06-2004,9876543210",
+                "PRIYA SHARMA,RAJKUMAR SHARMA,210826253002,22-09-2005,9811223344"
+            ].join('\n');
+            triggerDownload(sample, 'NIOS_SKB_Sample_Leads.csv', 'text/csv');
+            showToast('Sample CSV downloaded');
+        }
+        function handleSheetUpload(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            const isExcel = /\.(xlsx|xls)$/i.test(file.name);
+            reader.onload = evt => {
+                try {
+                    let rows = [];
+                    if (isExcel && typeof XLSX !== 'undefined') {
+                        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                        const ws = wb.Sheets[wb.SheetNames[0]];
+                        rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                    } else {
+                        const text = String(evt.target.result || '').replace(/^\uFEFF/, '');
+                        rows = text.split(/\r?\n/).filter(l => l.trim()).map(line =>
+                            line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').replace(/""/g, '"').trim())
+                        );
+                    }
+                    if (rows.length < 2) return showBanner('Sheet is empty or missing rows.', 'error');
+                    const headers = rows[0].map(h => String(h || '').toLowerCase().trim());
+                    const idxName = headers.findIndex(h => h.includes('student') || (h.includes('name') && !h.includes('father')));
+                    const idxFather = headers.findIndex(h => h.includes('father') || h.includes('s/o') || h.includes('d/o'));
+                    const idxEnrol = headers.findIndex(h => h.includes('enrol') || h.includes('roll') || h.includes('reg'));
+                    const idxDob = headers.findIndex(h => h.includes('dob') || h.includes('birth'));
+                    const idxPhone = headers.findIndex((h, i) => i !== idxEnrol && (h.includes('mobile') || h.includes('phone') || h.includes('contact') || h.includes('whatsapp') || h === 'number' || h === 'no' || h === 'num'));
+
+                    const batchId = 'batch-' + Date.now();
+                    const today = getTodayStr();
+                    const newLeads = [];
+                    for (let r = 1; r < rows.length; r++) {
+                        const row = rows[r];
+                        const name = String(idxName >= 0 ? row[idxName] : '').trim();
+                        const fatherName = String(idxFather >= 0 ? row[idxFather] : '').trim();
+                        let enrollmentNo = String(idxEnrol >= 0 ? row[idxEnrol] : '').trim();
+                        const dob = String(idxDob >= 0 ? row[idxDob] : '').trim();
+                        let rawPhone = String(idxPhone >= 0 ? row[idxPhone] : '').trim();
+                        const phoneDigits = rawPhone.replace(/\D/g, '');
+                        if (phoneDigits.length === 12 && phoneDigits.startsWith('210')) {
+                            if (!enrollmentNo) enrollmentNo = phoneDigits;
+                            rawPhone = '';
+                        }
+                        if (!name && !enrollmentNo && !rawPhone) continue;
+                        newLeads.push({
+                            id: 'lead-' + Date.now() + '-' + r, batchId, fileName: file.name,
+                            name: name || 'Student', fatherName, enrollmentNo, dob,
+                            phone: cleanPhone(rawPhone), classTag: 'N/A', status: 'New',
+                            followupDate: today, followupTime: '', notes: '', callCount: 0
+                        });
+                    }
+                    if (!newLeads.length) return showBanner('No valid student rows found.', 'warning');
+                    userData.batches.unshift({ batchId, fileName: file.name, uploadDate: getTodayFormattedDMY(), count: newLeads.length, completed: false, hidden: false, congratsShown: false });
+                    userData.leads = [...newLeads, ...userData.leads];
+                    saveUserData(); renderAll();
+                    showBanner(`Added ${newLeads.length} students from "${file.name}".`, 'success');
+                } catch (err) {
+                    showBanner('Failed to read sheet. Please check format.', 'error');
+                }
+            };
+            if (isExcel) reader.readAsArrayBuffer(file);
+            else reader.readAsText(file);
+        }
+
+        // ============================================================
+        // IMPROVED OCR PHOTO SCANNER (GEMINI AI VISION + TESSERACT FALLBACK)
+        // ============================================================
+        const GEMINI_API_KEY = ""; // Provided automatically at runtime if empty
+
+        function openOcrChooser() { document.getElementById('ocrChooserModal').classList.remove('hidden'); }
+        function closeOcrChooser() { document.getElementById('ocrChooserModal').classList.add('hidden'); }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const result = String(reader.result || '');
+                    const base64 = result.includes(',') ? result.split(',')[1] : result;
+                    resolve({ base64, mimeType: file.type || 'image/jpeg' });
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function setOcrEngineBadge(engine) {
+            const badge = document.getElementById('ocrEngineBadge');
+            if (!badge) return;
+            badge.classList.remove('hidden');
+            if (engine === 'gemini') {
+                badge.textContent = 'Gemini AI Vision';
+                badge.className = 'px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 shrink-0';
+            } else {
+                badge.textContent = 'Offline OCR (Tesseract)';
+                badge.className = 'px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0';
+            }
+        }
+
+        async function scanWithGeminiVision(file) {
+            const { base64, mimeType } = await fileToBase64(file);
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+            const prompt = [
+                "Extract every student row from this image of an NIOS student list/table.",
+                "Return ONLY a valid JSON array of objects with exact keys:",
+                "name, fatherName, enrollment, phone, dob.",
+                "Rules:",
+                "- enrollment: 12-digit NIOS enrollment number (often starts with 210).",
+                "- phone: 10-digit Indian mobile number (starts with 6, 7, 8, or 9). Never put enrollment number in phone.",
+                "- dob: date of birth in DD-MM-YYYY format if visible.",
+                "- Leave missing fields as empty string \"\".",
+                "Do not include markdown formatting or extra explanation."
+            ].join('\n');
+
+            const payload = {
+                contents: [{
+                    role: 'user',
+                    parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType, data: base64 } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                name: { type: "STRING" },
+                                fatherName: { type: "STRING" },
+                                enrollment: { type: "STRING" },
+                                phone: { type: "STRING" },
+                                dob: { type: "STRING" }
+                            },
+                            propertyOrdering: ["name", "fatherName", "enrollment", "phone", "dob"]
+                        }
+                    }
+                }
+            };
+
+            let lastErr = null;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const result = await response.json();
+                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                    const cleanedJson = text.replace(/```json|```/g, '').trim();
+                    const parsed = JSON.parse(cleanedJson);
+                    if (!Array.isArray(parsed)) throw new Error('Invalid JSON array');
+
+                    return {
+                        rawText: cleanedJson,
+                        rows: parsed.map(item => {
+                            let eDigits = cleanOcrDigits(item.enrollment || '');
+                            let pDigits = cleanOcrDigits(item.phone || '');
+                            if (pDigits.length === 12 && pDigits.startsWith('210')) {
+                                if (!eDigits) eDigits = pDigits;
+                                pDigits = '';
+                            }
+                            if (eDigits.length === 10 && /^[6-9]/.test(eDigits) && !pDigits) {
+                                pDigits = eDigits;
+                                eDigits = '';
+                            }
+                            return {
+                                name: String(item.name || '').trim(),
+                                fatherName: String(item.fatherName || '').trim(),
+                                enrollmentNo: eDigits,
+                                dob: String(item.dob || '').trim(),
+                                phone: cleanPhone(pDigits)
+                            };
+                        }).filter(r => r.name || r.enrollmentNo || r.phone)
+                    };
+                } catch (err) {
+                    lastErr = err;
+                    if (attempt < 2) await new Promise(res => setTimeout(res, 1000 * Math.pow(2, attempt)));
+                }
+            }
+            throw lastErr || new Error('Gemini Vision failed');
+        }
+
+        function preprocessImageForOCR(file) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = img.width < 1200 ? 1.65 : 1.0;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const d = imgData.data;
+                    const contrast = 1.3;
+                    const intercept = 128 * (1 - contrast);
+                    for (let i = 0; i < d.length; i += 4) {
+                        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                        const boosted = Math.max(0, Math.min(255, gray * contrast + intercept));
+                        d[i] = d[i + 1] = d[i + 2] = boosted;
+                    }
+                    ctx.putImageData(imgData, 0, 0);
+                    resolve(canvas);
+                };
+                img.onerror = reject;
+                img.src = URL.createObjectURL(file);
+            });
+        }
+
+        async function handleOcrFile(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            document.getElementById('ocrReviewModal').classList.remove('hidden');
+            document.getElementById('ocrProgressWrap').classList.remove('hidden');
+            document.getElementById('ocrContentWrap').classList.add('hidden');
+            document.getElementById('ocrFooter').classList.add('hidden');
+            const badge = document.getElementById('ocrEngineBadge');
+            if (badge) badge.classList.add('hidden');
+
+            document.getElementById('ocrProgressText').textContent = 'Analyzing photo with Gemini AI Vision...';
+            document.getElementById('ocrProgressBar').style.width = '30%';
+
+            try {
+                const geminiRes = await scanWithGeminiVision(file);
+                ocrParsedRows = geminiRes.rows;
+                document.getElementById('ocrRawTextPreview').textContent = geminiRes.rawText || '(No text extracted)';
+                setOcrEngineBadge('gemini');
+                document.getElementById('ocrProgressBar').style.width = '100%';
+                document.getElementById('ocrProgressWrap').classList.add('hidden');
+                document.getElementById('ocrContentWrap').classList.remove('hidden');
+                document.getElementById('ocrFooter').classList.remove('hidden');
+                renderOcrRows();
+                return;
+            } catch (geminiErr) {
+                // Automatic fallback to offline Tesseract.js OCR
+                document.getElementById('ocrProgressText').textContent = 'Gemini AI unavailable. Switching to Offline OCR...';
+                document.getElementById('ocrProgressBar').style.width = '15%';
+            }
+
+            try {
+                const canvas = await preprocessImageForOCR(file);
+                const res = await Tesseract.recognize(canvas, 'eng', {
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            const pct = Math.max(15, Math.round((m.progress || 0) * 100));
+                            document.getElementById('ocrProgressText').textContent = `Scanning photo (Offline OCR)... ${pct}%`;
+                            document.getElementById('ocrProgressBar').style.width = `${pct}%`;
+                        }
+                    }
+                });
+                const rawText = res.data.text || '';
+                document.getElementById('ocrRawTextPreview').textContent = rawText || '(No text extracted)';
+                setOcrEngineBadge('tesseract');
+                const skipWords = /\b(student|name|father|mother|enrollment|enrol|date|birth|dob|number|mobile|phone|sr|no)\b/gi;
+                const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                ocrParsedRows = [];
+
+                lines.forEach(line => {
+                    const tokens = line.split(/\s+/);
+                    let enrollmentNo = '';
+                    let phone = '';
+                    const dobMatch = line.match(/\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b/);
+                    const cleanTokens = tokens.filter(tok => {
+                        const digits = cleanOcrDigits(tok);
+                        if (!enrollmentNo && digits.length === 12 && digits.startsWith('210')) { enrollmentNo = digits; return false; }
+                        if (!phone && digits.length === 10 && /^[6-9]/.test(digits)) { phone = digits; return false; }
+                        if (!phone && digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) { phone = digits.slice(2); return false; }
+                        if (dobMatch && tok.includes(dobMatch[0])) return false;
+                        return true;
+                    });
+                    if (enrollmentNo || phone) {
+                        const nameParts = cleanTokens.join(' ')
+                            .replace(skipWords, '')
+                            .replace(/[^a-zA-Z\s|]/g, ' ')
+                            .split('|')
+                            .map(s => s.replace(/\s+/g, ' ').trim())
+                            .filter(s => s.length >= 2);
+                        ocrParsedRows.push({
+                            name: nameParts[0] || '',
+                            fatherName: nameParts[1] || '',
+                            enrollmentNo,
+                            dob: dobMatch ? dobMatch[0] : '',
+                            phone
+                        });
+                    }
+                });
+
+                document.getElementById('ocrProgressWrap').classList.add('hidden');
+                document.getElementById('ocrContentWrap').classList.remove('hidden');
+                document.getElementById('ocrFooter').classList.remove('hidden');
+                renderOcrRows();
+            } catch (err) {
+                document.getElementById('ocrProgressText').textContent = 'Could not scan photo. Please try a clearer image.';
+            }
+        }
+        function renderOcrRows() {
+            document.getElementById('ocrRowCountBadge').textContent = `${ocrParsedRows.length} row(s) found`;
+            const wrap = document.getElementById('ocrRowsWrap');
+            if (!ocrParsedRows.length) {
+                wrap.innerHTML = `<p class="text-xs text-slate-500 text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-300">No rows auto-detected. Tap <b>Add Row</b> or check Raw OCR Text below.</p>`;
+                return;
+            }
+            wrap.innerHTML = ocrParsedRows.map((r, i) => `
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-extrabold text-slate-500">Row #${i + 1}</span>
+                        <button type="button" onclick="deleteOcrRow(${i})" class="text-rose-500 hover:text-rose-700 text-[10px] font-bold flex items-center gap-1">
+                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                            Delete
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <input type="text" value="${escapeHtml(r.name)}" oninput="ocrParsedRows[${i}].name=this.value" placeholder="Student Name" class="px-2 py-1 text-[11px] font-bold border border-slate-200 rounded-lg bg-white">
+                        <input type="text" value="${escapeHtml(r.fatherName)}" oninput="ocrParsedRows[${i}].fatherName=this.value" placeholder="Father's Name" class="px-2 py-1 text-[11px] border border-slate-200 rounded-lg bg-white">
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <input type="text" value="${escapeHtml(r.enrollmentNo)}" oninput="ocrParsedRows[${i}].enrollmentNo=this.value" placeholder="Enrollment" class="px-2 py-1 text-[10px] border border-slate-200 rounded-lg bg-white">
+                        <input type="text" value="${escapeHtml(r.dob)}" oninput="ocrParsedRows[${i}].dob=this.value" placeholder="DOB" class="px-2 py-1 text-[10px] border border-slate-200 rounded-lg bg-white">
+                        <input type="text" value="${escapeHtml(r.phone)}" oninput="ocrParsedRows[${i}].phone=this.value" placeholder="Phone" class="px-2 py-1 text-[10px] font-bold border border-slate-200 rounded-lg bg-white">
+                    </div>
+                </div>
+            `).join('');
+        }
+        function addEmptyOcrRow() { ocrParsedRows.push({ name: '', fatherName: '', enrollmentNo: '', dob: '', phone: '' }); renderOcrRows(); }
+        function deleteOcrRow(i) { ocrParsedRows.splice(i, 1); renderOcrRows(); }
+        function closeOcrReview() { document.getElementById('ocrReviewModal').classList.add('hidden'); }
+        function saveOcrRows() {
+            const valid = ocrParsedRows.filter(r => (r.name || '').trim() || cleanPhone(r.phone) || (r.enrollmentNo || '').trim());
+            if (!valid.length) return closeOcrReview();
+            const batchId = 'ocr-' + Date.now();
+            const fileName = `Photo_Scan_${getTodayFormattedDMY()}`;
+            const today = getTodayStr();
+            const newLeads = valid.map((r, i) => ({
+                id: 'lead-' + Date.now() + '-' + i, batchId, fileName,
+                name: (r.name || '').trim() || 'Student',
+                fatherName: (r.fatherName || '').trim(),
+                enrollmentNo: (r.enrollmentNo || '').trim(),
+                dob: (r.dob || '').trim(),
+                phone: cleanPhone(r.phone),
+                classTag: 'N/A', status: 'New', followupDate: today, followupTime: '', notes: '', callCount: 0
+            }));
+            userData.batches.unshift({ batchId, fileName, uploadDate: getTodayFormattedDMY(), count: newLeads.length, completed: false, hidden: false, congratsShown: false });
+            userData.leads = [...newLeads, ...userData.leads];
+            saveUserData(); closeOcrReview(); renderAll();
+            showBanner(`Imported ${newLeads.length} verified lead(s) from photo.`, 'success');
+        }
+
+        // ============================================================
+        // LEAD CRUD, CALL & WHATSAPP
+        // ============================================================
+        function openAddEditModal(id) {
+            document.getElementById('editLeadId').value = id || '';
+            if (id) {
+                const l = userData.leads.find(x => x.id === id);
+                if (!l) return;
+                document.getElementById('leadModalTitle').textContent = 'Edit Student';
+                document.getElementById('formName').value = l.name || '';
+                document.getElementById('formPhone').value = l.phone || '';
+                document.getElementById('formEnrollment').value = l.enrollmentNo || '';
+                document.getElementById('formFather').value = l.fatherName || '';
+                document.getElementById('formDob').value = l.dob || '';
+                document.getElementById('formTag').value = l.classTag || 'N/A';
+                document.getElementById('formStatus').value = l.status || 'New';
+                document.getElementById('formDate').value = l.followupDate || '';
+                document.getElementById('formTime').value = l.followupTime || '';
+                document.getElementById('formNotes').value = l.notes || '';
+            } else {
+                document.getElementById('leadModalTitle').textContent = 'Add Student';
+                document.getElementById('formName').value = '';
+                document.getElementById('formPhone').value = '';
+                document.getElementById('formEnrollment').value = '';
+                document.getElementById('formFather').value = '';
+                document.getElementById('formDob').value = '';
+                document.getElementById('formTag').value = 'N/A';
+                document.getElementById('formStatus').value = 'New';
+                document.getElementById('formDate').value = getTodayStr();
+                document.getElementById('formTime').value = '';
+                document.getElementById('formNotes').value = '';
+            }
+            document.getElementById('leadModal').classList.remove('hidden');
+        }
+        function closeLeadModal() { document.getElementById('leadModal').classList.add('hidden'); }
+        function saveLeadForm(e) {
+            e.preventDefault();
+            const id = document.getElementById('editLeadId').value;
+            const payload = {
+                name: document.getElementById('formName').value.trim(),
+                phone: cleanPhone(document.getElementById('formPhone').value),
+                enrollmentNo: document.getElementById('formEnrollment').value.trim(),
+                fatherName: document.getElementById('formFather').value.trim(),
+                dob: document.getElementById('formDob').value.trim(),
+                classTag: document.getElementById('formTag').value || 'N/A',
+                status: document.getElementById('formStatus').value || 'New',
+                followupDate: document.getElementById('formDate').value,
+                followupTime: document.getElementById('formTime').value,
+                notes: document.getElementById('formNotes').value.trim()
+            };
+            if (id) {
+                const idx = userData.leads.findIndex(l => l.id === id);
+                if (idx > -1) { userData.leads[idx] = { ...userData.leads[idx], ...payload }; checkBatchCompletion(userData.leads[idx].batchId); }
+                showToast('Student updated');
+            } else {
+                userData.leads.unshift({ id: 'lead-' + Date.now(), batchId: 'manual', fileName: 'Manual Entries', callCount: 0, ...payload });
+                showToast('Student added');
+            }
+            saveUserData(); closeLeadModal(); renderAll();
+        }
+        function deleteSingleLead(id) {
+            const idx = userData.leads.findIndex(l => l.id === id);
+            if (idx === -1) return;
+            userData.leads.splice(idx, 1);
+            saveUserData(); renderAll(); showToast('Student deleted');
+        }
+        function initiateCall(id) {
+            const lead = userData.leads.find(l => l.id === id);
+            if (!lead) return;
+            const phone = cleanPhone(lead.phone);
+            if (!phone) return showToast('No valid phone number');
+            lead.callCount = (lead.callCount || 0) + 1;
+            saveUserData();
+            activeCallLeadId = id;
+            document.getElementById('callLogTargetName').textContent = `${lead.name} (+91 ${phone})`;
+            document.getElementById('callOutcomeDate').value = lead.followupDate || getTodayStr();
+            document.getElementById('callOutcomeTime').value = lead.followupTime || '';
+            document.getElementById('callOutcomeNote').value = lead.notes || '';
+            window.location.href = `tel:+91${phone}`;
+            setTimeout(() => document.getElementById('callLogModal').classList.remove('hidden'), 350);
+        }
+        function closeCallLogModal() { document.getElementById('callLogModal').classList.add('hidden'); activeCallLeadId = null; }
+        function recordCallOutcome(status) {
+            if (!activeCallLeadId) return closeCallLogModal();
+            const lead = userData.leads.find(l => l.id === activeCallLeadId);
+            if (lead) {
+                lead.status = status;
+                lead.followupDate = document.getElementById('callOutcomeDate').value || lead.followupDate;
+                lead.followupTime = document.getElementById('callOutcomeTime').value || '';
+                lead.notes = document.getElementById('callOutcomeNote').value.trim();
+                userData.callLogs.unshift({
+                    id: 'log-' + Date.now(), leadId: lead.id, name: lead.name, phone: cleanPhone(lead.phone),
+                    status, date: getTodayStr(), timestamp: Date.now(),
+                    time: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                });
+                checkBatchCompletion(lead.batchId);
+                saveUserData(); renderAll(); showToast(`Logged: ${status}`);
+            }
+            closeCallLogModal();
+        }
+        function updateField(id, field, value) {
+            const idx = userData.leads.findIndex(l => l.id === id);
+            if (idx > -1) {
+                userData.leads[idx][field] = value;
+                if (field === 'status') {
+                    checkBatchCompletion(userData.leads[idx].batchId);
+                    saveUserData();
+                    renderAll();
+                } else if (field === 'followupDate' || field === 'followupTime') {
+                    debouncedSaveUserData();
+                    renderFilters();
+                } else {
+                    debouncedSaveUserData();
+                }
+                showToast('Saved');
+            }
+        }
+        function openWaModal(id) {
+            const lead = userData.leads.find(l => l.id === id);
+            if (!lead) return;
+            const phone = cleanPhone(lead.phone);
+            if (!phone) return showToast('No valid phone number');
+            activeWaLead = lead;
+            document.getElementById('waTargetName').textContent = `Sending to: ${lead.name} (+91 ${phone})`;
+            selectWaTemplate('custom');
+            document.getElementById('waModal').classList.remove('hidden');
+        }
+        function closeWaModal() {
+            document.getElementById('waModal').classList.add('hidden');
+            activeWaLead = null;
+        }
+        function getWaTemplateText(type, name) {
+            if (type === '10th') return `Namaste ${name} ji! Main NIOS SKB Center se baat kar raha hoon. 10th pass ke baad Direct 12th (4+1 Plan), books, TMA & practical support ke liye reply karein.`;
+            if (type === '12th') return `Namaste ${name} ji! NIOS SKB Center se. 12th pass ke baad higher studies, document ya guidance support ke liye batayein.`;
+            if (type === 'reexam') return `Namaste ${name} ji! NIOS SKB Center se. Agar kisi subject mein compartment ya re-exam dena hai, toh On-Demand Exam aur credit transfer support uplabdh hai.`;
+            if (type === 'correction') return `Namaste ${name} ji! NIOS SKB Center se. Marksheet mein Name, DOB ya Father's name correction karwane ke liye sampark karein.`;
+            if (type === 'notpicked') return `Namaste ${name} ji! Maine NIOS SKB Center se aapko call kiya tha. Jab aap free hon, toh call back ya reply karein.`;
+            return '';
+        }
+        function selectWaTemplate(type) {
+            const name = (activeWaLead && activeWaLead.name) ? activeWaLead.name : 'Student';
+            const textarea = document.getElementById('waMessageInput');
+            textarea.value = getWaTemplateText(type, name);
+            document.querySelectorAll('.wa-tpl-btn').forEach(btn => {
+                const isSelected = btn.getAttribute('data-tpl') === type;
+                if (isSelected) {
+                    btn.classList.add('border-emerald-500', 'bg-emerald-50/70', 'ring-1', 'ring-emerald-500/40');
+                    btn.classList.remove('border-slate-200', 'border-slate-300');
+                } else {
+                    btn.classList.remove('border-emerald-500', 'bg-emerald-50/70', 'ring-1', 'ring-emerald-500/40');
+                    btn.classList.add(btn.getAttribute('data-tpl') === 'custom' ? 'border-slate-300' : 'border-slate-200');
+                }
+            });
+            if (type === 'custom') textarea.focus();
+        }
+        function sendWaMessage(appType) {
+            if (!activeWaLead) return;
+            const phone = cleanPhone(activeWaLead.phone);
+            if (!phone) return showToast('No valid phone number');
+            const message = (document.getElementById('waMessageInput').value || '').trim();
+            if (!message) {
+                document.getElementById('waMessageInput').focus();
+                return showToast('Please enter or select a message');
+            }
+            const encoded = encodeURIComponent(message);
+            if (appType === 'business') {
+                const isAndroid = /Android/i.test(navigator.userAgent || '');
+                if (isAndroid) {
+                    const intentUrl = `intent://send?phone=91${phone}&text=${encoded}#Intent;package=com.whatsapp.w4b;scheme=whatsapp;end`;
+                    window.location.href = intentUrl;
+                    setTimeout(() => {
+                        if (!document.hidden) {
+                            window.open(`https://api.whatsapp.com/send?phone=91${phone}&text=${encoded}`, '_blank');
+                        }
+                    }, 1200);
+                } else {
+                    window.open(`https://api.whatsapp.com/send?phone=91${phone}&text=${encoded}`, '_blank');
+                }
+            } else {
+                window.open(`https://wa.me/91${phone}?text=${encoded}`, '_blank');
+            }
+            closeWaModal();
+        }
+
+        // ============================================================
+        // SMART MULTI-SHEET DELETE & COMPLETION
+        // ============================================================
+        function openDeleteModal() {
+            const content = document.getElementById('deleteModalContent');
+            const batches = userData.batches;
+            if (!batches.length) {
+                content.innerHTML = `<p class="text-xs text-slate-500 py-2">No uploaded sheets found. You can still clear all leads below.</p>`;
+            } else if (batches.length === 1) {
+                const b = batches[0];
+                content.innerHTML = `
+                    <button type="button" onclick="deleteBatch('${b.batchId}')" class="w-full p-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-left flex items-center justify-between gap-2">
+                        <span class="min-w-0">
+                            <span class="block text-xs font-extrabold text-amber-900 truncate">Delete Previous Sheet</span>
+                            <span class="block text-[10px] text-amber-800 truncate">${escapeHtml(b.fileName)} (${b.count} students • ${escapeHtml(b.uploadDate || '')})</span>
+                        </span>
+                        <svg class="w-4 h-4 text-gold-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                    </button>`;
+            } else {
+                content.innerHTML = `<p class="text-[11px] font-bold text-slate-500 mb-1">Select a specific sheet to delete:</p>` +
+                    batches.map(b => `
+                        <button type="button" onclick="deleteBatch('${b.batchId}')" class="w-full p-2.5 bg-slate-50 hover:bg-rose-50 border border-slate-200 rounded-xl text-left flex items-center justify-between gap-2">
+                            <span class="min-w-0">
+                                <span class="block text-xs font-bold text-navy-900 truncate">${escapeHtml(b.fileName)}</span>
+                                <span class="block text-[10px] text-slate-500">${b.count} students • ${escapeHtml(b.uploadDate || '')}</span>
+                            </span>
+                            <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                        </button>`).join('');
+            }
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+        function closeDeleteModal() { document.getElementById('deleteModal').classList.add('hidden'); }
+        function deleteBatch(batchId) {
+            userData.leads = userData.leads.filter(l => l.batchId !== batchId);
+            userData.batches = userData.batches.filter(b => b.batchId !== batchId);
+            saveUserData(); closeDeleteModal(); renderAll(); showToast('Sheet deleted');
+        }
+        function deleteAllData() {
+            userData.leads = []; userData.batches = []; userData.callLogs = [];
+            saveUserData(); closeDeleteModal(); renderAll(); showToast('All data cleared');
+        }
+        function checkBatchCompletion(batchId) {
+            if (!batchId || batchId === 'manual') return;
+            const batch = userData.batches.find(b => b.batchId === batchId);
+            if (!batch) return;
+            const batchLeads = userData.leads.filter(l => l.batchId === batchId);
+            if (!batchLeads.length) return;
+            if (batchLeads.every(l => (l.callCount || 0) > 0 || l.status !== 'New') && !batch.congratsShown) {
+                batch.completed = true; batch.hidden = true; batch.congratsShown = true;
+                activeCongratsBatchId = batchId;
+                document.getElementById('congratsSheetName').textContent = batch.fileName;
+                document.getElementById('congratsUploadDate').textContent = batch.uploadDate || getTodayFormattedDMY();
+                document.getElementById('congratsCount').textContent = `${batchLeads.length} / ${batchLeads.length} Completed`;
+                document.getElementById('congratsModal').classList.remove('hidden');
+            }
+        }
+        function closeCongratsModal(keepHidden) {
+            if (activeCongratsBatchId) {
+                const batch = userData.batches.find(b => b.batchId === activeCongratsBatchId);
+                if (batch) batch.hidden = !!keepHidden;
+                activeCongratsBatchId = null;
+                saveUserData(); renderAll();
+            }
+            document.getElementById('congratsModal').classList.add('hidden');
+        }
+        function toggleShowAllData() { showAllData = !showAllData; renderAll(); }
+
+        // ============================================================
+        // DAILY GOAL & REPORTS
+        // ============================================================
+        function openGoalModal() { document.getElementById('goalInput').value = userData.dailyTarget || 30; document.getElementById('goalModal').classList.remove('hidden'); }
+        function closeGoalModal() { document.getElementById('goalModal').classList.add('hidden'); }
+        function saveDailyGoal() {
+            const val = parseInt(document.getElementById('goalInput').value, 10);
+            if (val > 0) {
+                userData.dailyTarget = val; saveUserData();
+                document.getElementById('profileGoalBadge').textContent = `${val}/day`;
+                renderAll(); showToast(`Daily target set to ${val}`);
+            }
+            closeGoalModal();
+        }
+        function setReportTimeframe(tf) {
+            reportTimeframe = tf;
+            ['today', 'week', 'month', 'all'].forEach(k => {
+                document.getElementById(`tf-${k}`).className = k === tf
+                    ? 'py-2 rounded-xl text-[11px] font-extrabold transition bg-navy-900 text-gold-400 shadow-sm'
+                    : 'py-2 rounded-xl text-[11px] font-bold transition text-slate-600 hover:text-navy-900';
+            });
+            renderReports();
+        }
+        function filterLogsByTimeframe(logs, tf) {
+            if (tf === 'all') return logs;
+            const today = new Date(), todayStr = getTodayStr();
+            if (tf === 'today') return logs.filter(c => c.date === todayStr);
+            if (tf === 'week') {
+                const w = new Date(today); w.setDate(today.getDate() - 6);
+                const wStr = `${w.getFullYear()}-${String(w.getMonth() + 1).padStart(2, '0')}-${String(w.getDate()).padStart(2, '0')}`;
+                return logs.filter(c => (c.date || '') >= wStr && (c.date || '') <= todayStr);
+            }
+            if (tf === 'month') return logs.filter(c => (c.date || '').startsWith(todayStr.slice(0, 7)));
+            return logs;
+        }
+        function buildTodayProgressHTML() {
+            const todayLogs = filterLogsByTimeframe(userData.callLogs, 'today');
+            const target = userData.dailyTarget || 30;
+            const totalToday = todayLogs.length;
+            const picked = todayLogs.filter(c => !['Not Picked', 'Wrong No.', 'Wrong No'].includes(c.status)).length;
+            const interested = todayLogs.filter(c => c.status === 'Interested').length;
+            const joined = todayLogs.filter(c => c.status === 'Joined').length;
+            const pct = Math.min(100, Math.round((totalToday / target) * 100));
+            return `
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <p class="text-[10px] font-bold text-gold-400 uppercase tracking-wider">Today's Progress</p>
+                        <p class="text-[11px] text-slate-300 mt-0.5">${getTodayFormattedDMY()}</p>
+                    </div>
+                    <button type="button" onclick="openGoalModal()" class="px-2.5 py-1 bg-white/10 hover:bg-white/15 border border-white/15 rounded-full text-[10px] font-bold text-gold-400 flex items-center gap-1.5">
+                        Goal: ${totalToday}/${target}
+                        <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                    </button>
+                </div>
+                <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-gold-400 to-emerald-400 rounded-full transition-all duration-300" style="width:${pct}%"></div>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 text-center pt-0.5">
+                    <div class="bg-white/5 rounded-xl py-1.5"><p class="text-xs font-extrabold text-white">${totalToday}</p><p class="text-[9px] text-slate-400">Calls</p></div>
+                    <div class="bg-white/5 rounded-xl py-1.5"><p class="text-xs font-extrabold text-sky-400">${picked}</p><p class="text-[9px] text-slate-400">Picked</p></div>
+                    <div class="bg-white/5 rounded-xl py-1.5"><p class="text-xs font-extrabold text-gold-400">${interested}</p><p class="text-[9px] text-slate-400">Interested</p></div>
+                    <div class="bg-white/5 rounded-xl py-1.5"><p class="text-xs font-extrabold text-emerald-400">${joined}</p><p class="text-[9px] text-slate-400">Joined</p></div>
+                </div>`;
+        }
+        function renderReports() {
+            const labels = {
+                today: 'Showing activity for Today',
+                week: 'Showing last 7 days (This Week)',
+                month: 'Showing current calendar month',
+                all: 'Showing All Time call history'
+            };
+            document.getElementById('reportRangeSubtitle').textContent = labels[reportTimeframe] || labels.today;
+            const logs = filterLogsByTimeframe(userData.callLogs, reportTimeframe);
+            const totalCalls = logs.length, denom = totalCalls || 1;
+            const isWrong = s => s === 'Wrong No.' || s === 'Wrong No';
+            const picked = logs.filter(c => c.status !== 'Not Picked' && !isWrong(c.status)).length;
+            const interested = logs.filter(c => c.status === 'Interested').length;
+            const followups = logs.filter(c => c.status === 'Follow-up').length;
+            const joined = logs.filter(c => c.status === 'Joined').length;
+            const notPicked = logs.filter(c => c.status === 'Not Picked').length;
+            const wrongNo = logs.filter(c => isWrong(c.status)).length;
+            const notInt = logs.filter(c => c.status === 'Not Interested').length;
+            const conv = totalCalls > 0 ? Math.round((joined / totalCalls) * 100) : 0;
+
+            const rows = [
+                { label: 'Interested', count: interested, color: 'bg-sapphire-600' },
+                { label: 'Follow-ups Set', count: followups, color: 'bg-gold-500' },
+                { label: 'Joined', count: joined, color: 'bg-emerald-500' },
+                { label: 'Not Picked', count: notPicked, color: 'bg-slate-400' },
+                { label: 'Wrong Number', count: wrongNo, color: 'bg-rose-500' },
+                { label: 'Not Interested', count: notInt, color: 'bg-navy-800' }
+            ];
+            document.getElementById('reportsFunnel').innerHTML = `
+                <div class="grid grid-cols-3 gap-2 text-center pb-2 border-b border-slate-100">
+                    <div class="bg-slate-50 rounded-xl p-2"><p class="text-sm font-extrabold text-navy-900">${totalCalls}</p><p class="text-[9px] font-bold text-slate-500 uppercase">Calls Made</p></div>
+                    <div class="bg-slate-50 rounded-xl p-2"><p class="text-sm font-extrabold text-sapphire-600">${picked}</p><p class="text-[9px] font-bold text-slate-500 uppercase">Picked</p></div>
+                    <div class="bg-emerald-50 rounded-xl p-2"><p class="text-sm font-extrabold text-emerald-600">${conv}%</p><p class="text-[9px] font-bold text-emerald-700 uppercase">Joined %</p></div>
+                </div>
+                <div class="space-y-2.5 pt-1">
+                    ${rows.map(r => {
+                        const pct = totalCalls > 0 ? Math.round((r.count / denom) * 100) : 0;
+                        return `<div class="space-y-1"><div class="flex justify-between text-[11px] font-bold text-slate-700"><span>${r.label}</span><span>${r.count} (${pct}%)</span></div><div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${r.color} rounded-full transition-all duration-300" style="width:${pct}%"></div></div></div>`;
+                    }).join('')}
+                </div>`;
+            document.getElementById('callLogCountBadge').textContent = `${totalCalls} call(s)`;
+            document.getElementById('callLogList').innerHTML = !totalCalls
+                ? `<p class="text-xs text-slate-400 text-center py-4">No calls logged in this timeframe.</p>`
+                : logs.slice(0, 60).map(c => `
+                    <div class="flex items-center justify-between gap-2 p-2 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                        <div class="min-w-0">
+                            <p class="font-bold text-navy-900 truncate">${escapeHtml(c.name)}</p>
+                            <p class="text-[10px] text-slate-500">${escapeHtml(c.time || c.date)}</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white border border-slate-200 text-slate-700 shrink-0">${escapeHtml(c.status)}</span>
+                    </div>`).join('');
+        }
+
+        // ============================================================
+        // RENDERING: FILTERS, LEADS, CALL QUEUE
+        // ============================================================
+        const FILTERS = ['All', 'Due Today', 'New', 'Interested', 'Follow-up', 'Joined', 'Not Picked', 'Wrong No.'];
+        function renderFilters() {
+            const hiddenBatchIds = new Set(showAllData ? [] : userData.batches.filter(b => b.hidden).map(b => b.batchId));
+            const dueCount = userData.leads.filter(l => !hiddenBatchIds.has(l.batchId) && getDueStatus(l) !== null).length;
+            document.getElementById('filterTabs').innerHTML = FILTERS.map(f => {
+                const active = currentFilter === f;
+                const label = f === 'Due Today' ? `Due Today (${dueCount})` : f;
+                return `<button type="button" onclick="currentFilter='${f}'; queueIndex=0; visibleLeadsLimit=25; renderAll()" class="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition border shrink-0 ${
+                    active ? 'bg-navy-900 text-gold-400 border-navy-900 shadow-sm' : (f === 'Due Today' && dueCount > 0 ? 'bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-300' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300')
+                }">${label}</button>`;
+            }).join('');
+        }
+        function getFilteredLeads() {
+            const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+            const hiddenBatchIds = new Set(showAllData ? [] : userData.batches.filter(b => b.hidden).map(b => b.batchId));
+            return userData.leads.filter(l => {
+                if (hiddenBatchIds.has(l.batchId)) return false;
+                if (currentFilter === 'Due Today') {
+                    if (!getDueStatus(l)) return false;
+                } else if (currentFilter !== 'All' && l.status !== currentFilter) return false;
+                if (q && !`${l.name} ${l.fatherName} ${l.phone} ${l.enrollmentNo}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+        }
+        function getLeadQueueMeta(lead) {
+            const today = getTodayStr(), nowHHMM = getCurrentTimeHHMM();
+            const fDate = normalizeDateISO(lead.followupDate), fTime = lead.followupTime || '';
+            const isClosed = ['Joined', 'Not Interested', 'Wrong No.', 'Wrong No'].includes(lead.status);
+            if (!isClosed && fDate) {
+                const isOverdueDate = fDate < today, isToday = fDate === today;
+                if (isOverdueDate || (isToday && fTime && fTime <= nowHHMM)) {
+                    const label = fTime ? `Due Now • ${formatTime12h(fTime)}${isOverdueDate ? ' (Overdue)' : ''}` : (isOverdueDate ? `Overdue • ${fDate}` : 'Due Today');
+                    return { priority: 1, sortKey: `${fDate} ${fTime || '00:00'}`, badge: label, badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
+                }
+                if (isToday && fTime && fTime > nowHHMM) {
+                    return { priority: 2, sortKey: `${fDate} ${fTime}`, badge: `Today at ${formatTime12h(fTime)}`, badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' };
+                }
+            }
+            if (lead.status === 'New' && (lead.callCount || 0) === 0) return { priority: 3, sortKey: '9999-99-99 99:99', badge: '', badgeClass: '' };
+            return { priority: 4, sortKey: `${fDate || '9999-99-99'} ${fTime || '99:99'}`, badge: '', badgeClass: '' };
+        }
+        function getQueueLeads() {
+            return userData.leads
+                .filter(l => ['New', 'Follow-up', 'Not Picked', 'Interested'].includes(l.status))
+                .map(l => ({ lead: l, meta: getLeadQueueMeta(l) }))
+                .sort((a, b) => a.meta.priority !== b.meta.priority ? a.meta.priority - b.meta.priority : a.meta.sortKey.localeCompare(b.meta.sortKey))
+                .map(x => x.lead);
+        }
+        function moveQueue(step) {
+            const list = getQueueLeads();
+            if (!list.length) return;
+            queueIndex = (queueIndex + step + list.length) % list.length;
+            renderAll();
+        }
+        function buildCardHTML(lead, isQueue) {
+            const phone = cleanPhone(lead.phone);
+            const hasPhone = phone.length === 10;
+            const qMeta = isQueue ? getLeadQueueMeta(lead) : null;
+            const dueInfo = getDueStatus(lead);
+            const statuses = ['New', 'Interested', 'Follow-up', 'Joined', 'Not Picked', 'Wrong No.', 'Not Interested'];
+            return `
+                ${qMeta && qMeta.badge ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold border ${qMeta.badgeClass}"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>${escapeHtml(qMeta.badge)}</span></div>` : ''}
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-extrabold text-navy-900 truncate">${escapeHtml(lead.name)}</h3>
+                        <div class="flex items-center flex-wrap gap-1.5 mt-1">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(lead.classTag || 'N/A')}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-500 text-[10px] font-semibold inline-flex items-center gap-1"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>${lead.callCount || 0}x</span>
+                            ${dueInfo ? `<span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${dueInfo.cls}">${dueInfo.label}</span>` : ''}
+                        </div>
+                    </div>
+                    <select onchange="updateField('${lead.id}', 'status', this.value)" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 bg-slate-50 text-navy-900 focus:outline-none focus:ring-2 focus:ring-gold-500">
+                        ${statuses.map(s => `<option value="${s}" ${lead.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                    </select>
+                </div>
+
+                <!-- EXACT ORDER: Phone -> Enrollment -> S/o / D/o -> DOB -->
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 space-y-1.5 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold inline-flex items-center gap-1.5 ${hasPhone ? 'text-sapphire-700' : 'text-slate-400'}">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                            ${hasPhone ? `+91 ${phone}` : 'No Phone'}
+                        </span>
+                        ${hasPhone ? `<button type="button" onclick="copyText('${phone}', 'Phone')" class="px-2 py-0.5 bg-white border border-slate-200 rounded-md text-[10px] font-bold text-slate-600 hover:bg-slate-100 inline-flex items-center gap-1"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy</button>` : ''}
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-slate-700 font-semibold truncate inline-flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-gold-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M7 15h4"/><path d="M7 11h10"/></svg>
+                            Enrol: ${escapeHtml(lead.enrollmentNo || 'N/A')}
+                        </span>
+                        ${lead.enrollmentNo ? `<button type="button" onclick="copyText('${escapeHtml(lead.enrollmentNo)}', 'Enrollment')" class="px-2 py-0.5 bg-white border border-slate-200 rounded-md text-[10px] font-bold text-slate-600 hover:bg-slate-100 inline-flex items-center gap-1"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy</button>` : ''}
+                    </div>
+                    <div class="text-slate-600 text-[11px] font-medium"><span class="font-bold text-slate-700">S/o / D/o:</span> ${escapeHtml(lead.fatherName || 'N/A')}</div>
+                    <div class="text-slate-600 text-[11px] font-medium"><span class="font-bold text-slate-700">DOB:</span> ${escapeHtml(lead.dob || 'N/A')}</div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <div>
+                            <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Follow-up Date</label>
+                            <input type="date" value="${lead.followupDate || ''}" onchange="updateField('${lead.id}', 'followupDate', this.value)" class="w-full px-2 py-1.5 border border-slate-200 rounded-xl text-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-gold-500">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Time (Optional)</label>
+                            <input type="time" value="${lead.followupTime || ''}" onchange="updateField('${lead.id}', 'followupTime', this.value)" class="w-full px-2 py-1.5 border border-slate-200 rounded-xl text-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-gold-500">
+                        </div>
+                    </div>
+                    <textarea rows="2" onchange="updateField('${lead.id}', 'notes', this.value)" placeholder="Optional note..." class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-gold-500 resize-none">${escapeHtml(lead.notes || '')}</textarea>
+                </div>
+
+                <div class="flex items-center gap-1.5 pt-0.5">
+                    <button type="button" ${hasPhone ? `onclick="initiateCall('${lead.id}')"` : 'disabled'} class="flex-1 ${isQueue ? 'py-3 text-sm' : 'py-2.5 text-xs'} rounded-xl font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition ${
+                        hasPhone ? 'bg-sapphire-600 hover:bg-sapphire-700 text-white active:scale-95' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        ${isQueue ? 'Call Now' : 'Call'}
+                    </button>
+                    <button type="button" ${hasPhone ? `onclick="openWaModal('${lead.id}')"` : 'disabled'} class="flex-1 ${isQueue ? 'py-3 text-sm' : 'py-2.5 text-xs'} rounded-xl font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition ${
+                        hasPhone ? 'bg-emerald-500 hover:bg-emerald-600 text-white active:scale-95' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                        WhatsApp
+                    </button>
+                    <button type="button" onclick="openAddEditModal('${lead.id}')" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 border border-slate-200 flex items-center justify-center shrink-0" title="Edit">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                    </button>
+                    <button type="button" onclick="deleteSingleLead('${lead.id}')" class="w-10 h-10 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0" title="Delete">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>
+                </div>`;
+        }
+        function updateKPIs() {
+            const leads = userData.leads;
+            document.getElementById('kpiTotal').textContent = leads.length;
+            document.getElementById('kpiInterested').textContent = leads.filter(l => l.status === 'Interested').length;
+            document.getElementById('kpiFollowup').textContent = leads.filter(l => l.status === 'Follow-up').length;
+            document.getElementById('kpiJoined').textContent = leads.filter(l => l.status === 'Joined').length;
+            document.getElementById('kpiNotPicked').textContent = leads.filter(l => l.status === 'Not Picked').length;
+            document.getElementById('kpiWrongNo').textContent = leads.filter(l => l.status === 'Wrong No.' || l.status === 'Wrong No').length;
+            document.getElementById('sheetCountLabel').textContent = `${userData.batches.length} sheet(s) uploaded`;
+            const progressHTML = buildTodayProgressHTML();
+            document.getElementById('todayProgressHome').innerHTML = progressHTML;
+            document.getElementById('todayProgressReports').innerHTML = progressHTML;
+        }
+        function renderAll() {
+            updateKPIs();
+            renderFilters();
+            const hiddenCount = userData.batches.filter(b => b.hidden).length;
+            const toggleBtn = document.getElementById('toggleShowAllBtn');
+            document.getElementById('toggleShowAllIcon').innerHTML = showAllData ? SVG_EYE_OFF_SM : SVG_EYE_SM;
+            if (showAllData) {
+                toggleBtn.className = 'px-3 py-1.5 rounded-full text-[11px] font-bold bg-navy-900 text-gold-400 border border-navy-900 shadow-sm flex items-center gap-1.5 transition active:scale-95';
+                document.getElementById('toggleShowAllText').textContent = 'Hide Completed';
+            } else {
+                toggleBtn.className = 'px-3 py-1.5 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-200 hover:border-gold-500 shadow-sm flex items-center gap-1.5 transition active:scale-95';
+                document.getElementById('toggleShowAllText').textContent = hiddenCount > 0 ? `Show All Data (${hiddenCount} hidden)` : 'Show All Data';
+            }
+            document.getElementById('hiddenBatchHint').textContent = (!showAllData && hiddenCount > 0) ? `${hiddenCount} completed sheet(s) hidden` : '';
+
+            if (currentPage === 'reports') return renderReports();
+            if (currentPage === 'queue') {
+                const list = getQueueLeads();
+                const body = document.getElementById('queueCardBody');
+                const banner = document.getElementById('queueSuggestionBanner');
+                const nextScheduled = list.map(l => ({ lead: l, meta: getLeadQueueMeta(l) })).find(x => x.meta.priority === 1 || x.meta.priority === 2);
+                if (nextScheduled) {
+                    banner.classList.remove('hidden');
+                    document.getElementById('queueSuggestionTitle').textContent = nextScheduled.meta.priority === 1 ? `Call Suggested Now: ${nextScheduled.lead.name}` : `Next Follow-up: ${nextScheduled.lead.name}`;
+                    document.getElementById('queueSuggestionSub').textContent = nextScheduled.meta.badge;
+                } else banner.classList.add('hidden');
+                if (!list.length) {
+                    document.getElementById('queueHeaderTitle').textContent = 'Call Queue • 0 of 0';
+                    document.getElementById('queueCounter').textContent = '0 of 0';
+                    body.innerHTML = `<p class="text-center text-xs text-slate-500 py-8">All pending calls are complete.</p>`;
+                } else {
+                    if (queueIndex >= list.length) queueIndex = 0;
+                    const txt = `${queueIndex + 1} of ${list.length}`;
+                    document.getElementById('queueHeaderTitle').textContent = `Call Queue • ${txt}`;
+                    document.getElementById('queueCounter').textContent = txt;
+                    body.innerHTML = buildCardHTML(list[queueIndex], true);
+                }
+                return;
+            }
+            const list = getFilteredLeads();
+            const container = document.getElementById('leadsContainer');
+            const empty = document.getElementById('emptyState');
+            if (!list.length) { container.innerHTML = ''; empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+            const slicedList = list.slice(0, visibleLeadsLimit);
+            const remaining = list.length - slicedList.length;
+            const groups = [], map = new Map();
+            slicedList.forEach(l => {
+                const key = l.batchId || 'manual';
+                if (!map.has(key)) {
+                    const batch = userData.batches.find(b => b.batchId === key);
+                    const g = { key, fileName: batch ? batch.fileName : (l.fileName || 'Manual Entries'), uploadDate: batch ? (batch.uploadDate || '') : '', completed: !!(batch && batch.completed), leads: [] };
+                    map.set(key, g); groups.push(g);
+                }
+                map.get(key).leads.push(l);
+            });
+            let running = 1;
+            const groupsHtml = groups.map(g => {
+                const start = running, end = running + g.leads.length - 1; running = end + 1;
+                const datePart = g.uploadDate ? ` • ${escapeHtml(g.uploadDate)}` : '';
+                return `
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-200/75 border border-slate-300/60 rounded-xl text-[10px] font-bold text-slate-700">
+                            <span class="truncate inline-flex items-center gap-1.5">
+                                <svg class="w-3 h-3 text-gold-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                                Start • ${escapeHtml(g.fileName)}${datePart} • ${start}–${end}
+                            </span>
+                            ${g.completed ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold shrink-0">Done</span>` : ''}
+                        </div>
+                        ${g.leads.map(l => `<article class="lead-card bg-white rounded-2xl border border-slate-200/80 p-3.5 space-y-2.5">${buildCardHTML(l, false)}</article>`).join('')}
+                        <div class="flex items-center justify-center gap-1.5 px-3 py-1 border-t border-dashed border-slate-300 text-[10px] font-semibold text-slate-400">
+                            <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                            <span class="truncate">End • ${escapeHtml(g.fileName)}${datePart}</span>
+                        </div>
+                    </div>`;
+            }).join('');
+            const loadMoreHtml = remaining > 0
+                ? `<div class="pt-1 pb-2 text-center"><button type="button" onclick="loadMoreLeads()" class="w-full py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-extrabold text-navy-900 shadow-sm transition active:scale-[0.99]">Load More (${remaining} remaining)</button></div>`
+                : '';
+            container.innerHTML = groupsHtml + loadMoreHtml;
+        }
+
+        // ============================================================
+        // PROFILE, BACKUP, RESTORE & CLEAN SHARE
+        // ============================================================
+        function openProfileModal() { document.getElementById('profileModal').classList.remove('hidden'); }
+        function closeProfileModal() { document.getElementById('profileModal').classList.add('hidden'); }
+        function triggerDownload(content, filename, mime) {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+        function downloadCleanAppHTML() {
+            triggerDownload('<!DOCTYPE html>\n' + document.documentElement.outerHTML, 'NIOS_SKB_CRM_App.html', 'text/html');
+            showToast('Clean app downloaded');
+        }
+        function exportBackupJSON() {
+            triggerDownload(JSON.stringify(userData, null, 2), `NIOS_SKB_Backup_${getTodayStr()}.json`, 'application/json');
+            showToast('Backup exported');
+        }
+        function handleRestoreJson(e) {
+            const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = evt => {
+                try {
+                    const parsed = JSON.parse(evt.target.result);
+                    if (!parsed || !Array.isArray(parsed.leads)) throw new Error('Invalid');
+                    userData = Object.assign(createEmptyUserData(), parsed);
+                    saveUserData(); closeProfileModal(); renderAll();
+                    showBanner('Backup restored successfully.', 'success');
+                } catch (err) { showBanner('Invalid backup JSON file.', 'error'); }
+            };
+            reader.readAsText(file);
+        }
+        function exportReportCSV() {
+            const headers = ["Student Name", "Father's Name", "Enrollment Number", "Date of Birth", "Phone", "Tag", "Status", "Follow-up Date", "Follow-up Time", "Call Count", "Notes"];
+            const esc = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+            const lines = [headers.join(',')];
+            userData.leads.forEach(l => {
+                lines.push([l.name, l.fatherName, l.enrollmentNo, l.dob, l.phone, l.classTag, l.status, l.followupDate, l.followupTime, l.callCount || 0, l.notes].map(esc).join(','));
+            });
+            triggerDownload(lines.join('\n'), `NIOS_SKB_Leads_${getTodayStr()}.csv`, 'text/csv');
+            showToast('CSV exported');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const savedKey = localStorage.getItem(SESSION_KEY);
+                if (savedKey) {
+                    const users = getUsers();
+                    if (users[savedKey]) loginSuccess(users[savedKey]);
+                }
+            } catch (e) {}
+        });
+    </script>
+</body>
+</html>
